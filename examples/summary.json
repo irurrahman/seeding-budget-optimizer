@@ -1,0 +1,17 @@
+{
+  "break_even_arpu": 11850.891127655761,
+  "payback_arpu": 19582.921227615454,
+  "hurdle_units": 55646.097440109224,
+  "hurdle_spend": 1663818313.459266,
+  "hurdle_roi": 0.9306364202546701,
+  "hurdle_p_loss": 0.0,
+  "ceiling_units": 173682.80768291335,
+  "ceiling_net": 2410367001.394469,
+  "cvar_units": 21587.648165511488,
+  "split": {
+    "A Assisted & referral": 27142.0,
+    "B Community / event": 0.0,
+    "C Mass street, gated": 28504.0,
+    "C Mass street, ungated": 0.0
+  }
+}

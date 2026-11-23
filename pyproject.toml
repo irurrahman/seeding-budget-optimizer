@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seeding-optimizer"
+version = "0.2.0"
+description = "Size a free-product seeding budget: sBG retention, saturation curves and an SLSQP channel optimizer under uncertainty."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "pandas>=2.0", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+bayes = ["pymc-marketing"]
+test = ["pytest"]
+
+[project.scripts]
+seeding-optimizer = "seeding_optimizer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["seeding_optimizer*"]

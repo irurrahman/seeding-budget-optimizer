@@ -1,0 +1,71 @@
+{
+  "market": "Indonesia",
+  "product": "SIM",
+  "currency": "IDR",
+  "cost_components": {
+    "blank SIM": 10000,
+    "starter quota 3GB": 19900
+  },
+  "margin": 0.5,
+  "hurdle": 1.5,
+  "horizon_months": 12,
+  "payback_target_months": 6,
+  "monthly_discount_rate": 0.0,
+  "renewal_ceiling_m1": 0.7,
+  "renewal_ceiling_m12": 0.3,
+  "market_arpu": 45000,
+  "max_total_units": 300000,
+  "n_draws": 400,
+  "risk_level": 0.9,
+  "seed": 42,
+  "tiers": [
+    {
+      "name": "A Assisted & referral",
+      "activation": 0.95,
+      "renewal_m1": 0.7,
+      "renewal_m12": 0.3,
+      "arpu": 40000,
+      "upfront": 0,
+      "extra_cost": 0,
+      "half_saturation": 18000,
+      "max_units": 120000,
+      "saturation": "logistic"
+    },
+    {
+      "name": "B Community / event",
+      "activation": 0.8,
+      "renewal_m1": 0.55,
+      "renewal_m12": 0.22,
+      "arpu": 33000,
+      "upfront": 0,
+      "extra_cost": 0,
+      "half_saturation": 45000,
+      "max_units": 200000,
+      "saturation": "logistic"
+    },
+    {
+      "name": "C Mass street, gated",
+      "activation": 1.0,
+      "renewal_m1": 0.5,
+      "renewal_m12": 0.18,
+      "arpu": 27000,
+      "upfront": 10000,
+      "extra_cost": 0,
+      "half_saturation": 80000,
+      "max_units": 300000,
+      "saturation": "logistic"
+    },
+    {
+      "name": "C Mass street, ungated",
+      "activation": 0.45,
+      "renewal_m1": 0.4,
+      "renewal_m12": 0.12,
+      "arpu": 27000,
+      "upfront": 0,
+      "extra_cost": 0,
+      "half_saturation": 80000,
+      "max_units": 300000,
+      "saturation": "logistic"
+    }
+  ]
+}
