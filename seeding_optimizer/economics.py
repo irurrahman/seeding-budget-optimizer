@@ -20,15 +20,18 @@ class TierEconomics:
 
 
 def tier_economics(cfg: Config, tier: Tier, retention: SBG | None = None,
-                   arpu: float | None = None, activation: float | None = None) -> TierEconomics:
+                   arpu=None, activation: float | None = None) -> TierEconomics:
+    """``arpu`` may be a scalar or a path of length ``horizon_months`` (month 1..H),
+    e.g. a sample path from a Chronos forecast."""
     ret = retention or sbg_from_anchors(tier.renewal_m1, tier.renewal_m12, cfg.horizon_months)
     a = tier.activation if activation is None else activation
-    p = tier.arpu if arpu is None else arpu
-    months = ret.paying_months(cfg.horizon_months, cfg.monthly_discount_rate)
-    v0 = cfg.margin * (a * months * p + tier.upfront)
-    cost = cfg.unit_cost + tier.extra_cost
     t = np.arange(1, cfg.horizon_months + 1)
-    cum = cfg.margin * (tier.upfront + a * p * np.cumsum(ret.survival(t)))
+    p = np.broadcast_to(np.asarray(tier.arpu if arpu is None else arpu, float), t.shape)
+    months = ret.paying_months(cfg.horizon_months, cfg.monthly_discount_rate)
+    paid = ret.survival(t) / (1 + cfg.monthly_discount_rate) ** t
+    v0 = cfg.margin * (a * (paid * p).sum() + tier.upfront)
+    cost = cfg.unit_cost + tier.extra_cost
+    cum = cfg.margin * (tier.upfront + a * np.cumsum(paid * p))
     hit = np.nonzero(cum >= cost)[0]
     return TierEconomics(tier, ret, months, v0, cost, int(hit[0] + 1) if len(hit) else None)
 

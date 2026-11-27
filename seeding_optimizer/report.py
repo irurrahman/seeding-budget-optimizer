@@ -73,7 +73,8 @@ def _header(fig, title, sub, n, total, cfg):
 
 def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | Path,
                  cohorts: dict[str, np.ndarray] | None = None,
-                 fitted: dict[str, tuple[SBG, np.ndarray]] | None = None) -> dict:
+                 fitted: dict[str, tuple[SBG, np.ndarray]] | None = None,
+                 forecast_info: dict | None = None) -> dict:
     """Render the report; returns the headline numbers used in it."""
     _style()
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
@@ -103,14 +104,15 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
                     ceiling_units=cp.units, ceiling_net=float(cp.nets.mean()),
                     cvar_units=rp.units, split=dict(zip(names, hp.plan.round().tolist())))
     pages = []
-    total = 5
+    total = 6 if forecast_info else 5
+    pn = iter(range(1, total + 1))
 
     # ---------------- page 1 abstract
     fig = plt.figure(figsize=(W, H)); pages.append(fig)
     _header(fig, f"Free-{cfg.product} seeding: how much to give away, and what it must earn",
             f"Abstract · cost per unit {cur} {C:,.0f} (" + " + ".join(f"{k} {v:,.0f}" for k, v in cfg.cost_components.items())
             + f") · renewal ≤{cfg.renewal_ceiling_m1:.0%} in M1 → ≤{cfg.renewal_ceiling_m12:.0%} by M{cfg.horizon_months} (sBG)",
-            1, total, cfg)
+            next(pn), total, cfg)
     tiles = [
         (f"{cur} {be12/1000:,.1f}k", f"Break-even paying ARPU / month\n{cfg.horizon_months} mo · 100% activation · ceiling curve"),
         (f"{cur} {be6/1000:,.1f}k", f"Paying ARPU for {cfg.payback_target_months}-month payback\nsame curve · cost-conscious target"),
@@ -131,7 +133,9 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
         ("Method", "Retention per channel follows a shifted Beta-Geometric (sBG) curve (Fader & Hardie, the model behind "
                    "PyMC-Marketing's ShiftedBetaGeoModel). Each channel's diminishing returns follow a logistic saturation "
                    f"curve. An SLSQP optimizer allocates units across channels over {cfg.n_draws} Monte-Carlo draws of every "
-                   "uncertain input. Plans are scored on expected net and on CVaR (the average of the worst outcomes)."),
+                   "uncertain input. Plans are scored on expected net and on CVaR (the average of the worst outcomes)."
+                   + (f" Monthly ARPU paths and the market-ARPU line come from probabilistic forecasts ({forecast_info['forecaster']}), "
+                      "and each forecaster is backtested against a simpler reference before use." if forecast_info else "")),
         ("Finding", f"At the renewal ceiling a paying user needs only ~{cur} {be12/1000:,.1f}k/month to break even. The weakest "
                     f"channel ({worst_name}) is worth just {cur} {worst_v0/1000:,.0f}k per unit, below "
                     f"its {cur} {worst_cost/1000:,.1f}k cost, so it is never funded. The {cfg.hurdle:g}× hurdle plan is "
@@ -153,7 +157,7 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
     _header(fig, "Retention: who keeps paying (shifted Beta-Geometric)",
             "Left: share of activated users still paying each month, median and 90% band across draws.  "
             "Right: " + ("observed cohort vs fitted sBG." if cohorts else "per-period retention rate rises as heterogeneous churners leave."),
-            2, total, cfg)
+            next(pn), total, cfg)
     ax1 = fig.add_axes([.06, .13, .42, .68]); ax2 = fig.add_axes([.555, .13, .42, .68])
     t = np.arange(0, cfg.horizon_months + 1)
     ends = []
@@ -199,11 +203,71 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
         ax2.set_ylabel("Retention rate r(t) = S(t) / S(t−1)"); ax2.set_title("Retention rate by month")
     ax2.set_xlabel("Month since activation")
 
+    # ---------------- optional page: forecast inputs & validation
+    if forecast_info:
+        fig = plt.figure(figsize=(W, H)); pages.append(fig)
+        _header(fig, "Forecast inputs and validation",
+                f"Forecaster: {forecast_info['forecaster']} · left: paying ARPU by month since activation, observed (dots) and "
+                "forecast paths (median, 10–90%) · right: backtests (< 1 = beats the reference).",
+                next(pn), total, cfg)
+        ax1 = fig.add_axes([.06, .13, .42, .68])
+        hist, paths = forecast_info.get("arpu_history"), forecast_info.get("arpu_paths")
+        if hist:
+            ends = []
+            for name in names:
+                if name not in paths:
+                    continue
+                col, ls, mk = _tier_style(name)
+                P = paths[name]; tt = np.arange(1, P.shape[1] + 1)
+                lo, med, hi = np.quantile(P, [.1, .5, .9], axis=0)
+                k_obs = len(hist[name])
+                ax1.fill_between(tt[k_obs - 1:], lo[k_obs - 1:], hi[k_obs - 1:], color=col, alpha=.12, lw=0)
+                ax1.plot(tt, med, color=col, lw=2, ls=ls)
+                ax1.scatter(np.arange(1, k_obs + 1), hist[name], s=30, color=col, marker=mk, edgecolors=SURF, lw=.6, zorder=4)
+                ends.append((name, med[-1]))
+            for (name, _), yy in zip(ends, _dodge([e[1] for e in ends], 1300)):
+                ax1.text(cfg.horizon_months + .25, yy, _short(name), fontsize=8, va="center")
+            ax1.axvspan(max(len(v) for v in hist.values()), cfg.horizon_months, color=TILE, lw=0, zorder=0)
+            ax1.set_xlim(.5, cfg.horizon_months + 2.2)
+        if forecast_info.get("market"):
+            mk_ = forecast_info["market"]
+            ax1.axhline(mk_["median"], color=MUTED, lw=1, ls=":")
+            ax1.text(.7, mk_["median"] + 500, f"Market ARPU forecast {mk_['median']/1000:,.1f}k "
+                     f"(80% {mk_['p10']/1000:,.1f}–{mk_['p90']/1000:,.1f}k)", fontsize=7.8, color=MUTED)
+        ax1.yaxis.set_major_formatter(kfmt)
+        ax1.set_xlabel("Month since activation"); ax1.set_ylabel(f"Paying ARPU ({cur}/month)")
+        ax1.set_title("ARPU paths used in the Monte-Carlo draws")
+        # backtest table
+        bt = forecast_info.get("backtests", [])
+        x0, ytop = .55, .8
+        fig.text(x0, ytop + .02, "Backtests (hold-out of the last months)", fontsize=11, weight="semibold")
+        heads = ["Task", "Series", "rel. WQL", "rel. MASE", "Use"]
+        cx = [x0, x0 + .11, x0 + .21, x0 + .28, x0 + .355]
+        for x, h in zip(cx, heads):
+            fig.text(x, ytop - .03, h, fontsize=8.5, weight="semibold", color=INK2)
+        fig.add_artist(Line2D([x0, .95], [ytop - .04] * 2, color=INK2, lw=1))
+        y = ytop - .075
+        for r in bt:
+            rel_m = r.get("rel_mase", r.get("mase_forecaster", np.nan) / max(r.get("mase_sbg", np.nan), 1e-12))
+            better = r["rel_wql"] < 1
+            ref = "sBG" if "sBG" in r["task"] else "naive"
+            verdict = "forecaster" if better else ref
+            for x, v in zip(cx, [r["task"].split(" (")[0], _short(r["series"]) if r["series"] != "market" else "market",
+                                 f"{r['rel_wql']:.2f}", f"{rel_m:.2f}", verdict]):
+                last = x == cx[-1]
+                fig.text(x, y, v, fontsize=8.5, color=INK if last else INK2, weight="semibold" if last else "normal")
+            y -= .035
+        fig.text(x0, y - .02, textwrap.fill(
+            "WQL scores the full forecast distribution and MASE the median, as in the Chronos benchmarks. Each is shown "
+            "relative to a reference: last-value naive for ARPU, the structural sBG for retention. The model uses a forecaster "
+            "only where it wins on your own data; elsewhere it keeps the reference. Retention always stays sBG in the optimizer. With short synthetic samples these numbers are "
+            "illustrative; rerun with real cohorts.", 70), fontsize=8, color=INK2, va="top", linespacing=1.5)
+
     # ---------------- page 3 response curves & frontier
     fig = plt.figure(figsize=(W, H)); pages.append(fig)
     _header(fig, "Where the optimum is",
             "Left: 12-month net value per channel as volume grows (logistic saturation), with the funding point at the hurdle.  "
-            "Right: optimal plans by total units, mean and 5–95% band.", 3, total, cfg)
+            "Right: optimal plans by total units, mean and 5–95% band.", next(pn), total, cfg)
     ax1 = fig.add_axes([.06, .13, .42, .68]); ax2 = fig.add_axes([.555, .13, .42, .68])
     for j, n in enumerate(names):
         col, ls, mk = _tier_style(n)
@@ -243,7 +307,7 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
     _header(fig, "Risk and sensitivity",
             "Left: distribution of 12-month net across draws for each plan.  "
             f"Right: paying ARPU needed for a {cfg.payback_target_months}-month payback by activation and M1 renewal (sBG).",
-            4, total, cfg)
+            next(pn), total, cfg)
     ax1 = fig.add_axes([.06, .13, .40, .68])
     ax3 = fig.add_axes([.555, .13, .38, .68]); cax = fig.add_axes([.945, .13, .012, .68])
     allv = np.concatenate([p.nets for p in (hp, cp, rp)])
@@ -283,11 +347,11 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
     # ---------------- page 5 further analysis
     fig = plt.figure(figsize=(W, H)); pages.append(fig)
     _header(fig, "Further analysis once real data arrives",
-            "Each row: data to collect → method → the sharper output it unlocks.", 5, total, cfg)
+            "Each row: data to collect → method → the sharper output it unlocks.", next(pn), total, cfg)
     rows = [
         ("Customer-level renewals", "customer_id, channel (cohort), recency, T", "Bayesian sBG via PyMC-Marketing ShiftedBetaGeoModel (MAP or MCMC)", "Posterior retention per channel; replaces assumed anchors (`--cohorts` does an MLE version)"),
         ("Usage / payload", "Daily MB, active days, device & dual-SIM slot", "Segmentation + propensity (gradient boosting)", "Day-7 churn warning · next-best-offer · primary-SIM probability"),
-        ("Spend by channel × week", "Units, promoter cost, gross adds, revenue", "PyMC-Marketing MMM (adstock + saturation)", "Fitted response curves replace assumed half-saturation λ"),
+        ("Spend by channel × week", "Units, promoter cost, gross adds, revenue", "PyMC-Marketing MMM, or Chronos-2 with planned units as a known future covariate", "Fitted response curves replace assumed half-saturation λ (fit_saturation)"),
         ("Holdout areas", "Matched test vs control kecamatan", "Diff-in-diff / lift tests to calibrate the MMM", "True incremental CAC, net of organic joiners"),
         ("Offer & price tests", "Entry-pack price, starter split, bonus size", "A/B + uplift modelling", "Optimal first-renewal price per segment"),
         ("Promoter & fraud", "Promoter ID, biometric match, NIK reuse", "Anomaly detection, promoter scorecards", "Commission tied to quality; SIM-farm blocking"),
@@ -311,7 +375,9 @@ def build_report(cfg: Config, d: Draws, plans: dict[str, Plan], out_dir: str | P
     fig.text(.05, y - .04, textwrap.fill(
         "The retention model, saturation curves, SLSQP budget allocation and risk-aware utilities are adapted from ideas in "
         "PyMC-Marketing by PyMC Labs (Apache-2.0, github.com/pymc-labs/pymc-marketing), and from Fader & Hardie (2007), "
-        "\"How to project customer retention\". This project re-implements them with NumPy/SciPy and does not include their code.", 170),
+        "\"How to project customer retention\". Forecasting of ARPU paths and market ARPU can use Chronos pretrained models by Amazon "
+        "Science (Apache-2.0, github.com/amazon-science/chronos-forecasting). This project re-implements ideas and calls "
+        "these libraries as optional dependencies; it does not include their code.", 170),
         fontsize=8.8, color=INK2, va="top", linespacing=1.5)
 
     with PdfPages(out / "seeding_report.pdf") as pdf:

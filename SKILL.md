@@ -12,7 +12,7 @@ Answers three questions for any free-product seeding program (default: prepaid f
 
 Deliverables: the 5-page PDF report + `summary.json` from the `seeding_optimizer` package in this repo, plus an analysis doc (model + conversion playbook).
 
-The methods are adapted from PyMC-Marketing (PyMC Labs): shifted Beta-Geometric retention, logistic / Michaelis-Menten saturation, and SLSQP budget allocation with expected-value or CVaR utility. They are re-implemented with NumPy/SciPy.
+The methods are adapted from PyMC-Marketing (PyMC Labs): shifted Beta-Geometric retention, logistic / Michaelis-Menten saturation, and SLSQP budget allocation with expected-value or CVaR utility. They are re-implemented with NumPy/SciPy. Time-varying inputs are forecast with Chronos (Amazon Science), and each forecaster is backtested against a reference before use.
 
 ## Step 0 — Parameters
 All inputs live in a JSON config (`configs/indonesia_free_sim.json`). Copy it for a new scenario and edit:
@@ -37,12 +37,21 @@ If the user has cohort data, use `--cohorts file.csv`:
 
 Each channel gets an MLE sBG fit with Laplace uncertainty, which replaces its anchor guesses. For full Bayesian posteriors (needs `pip install pymc-marketing`), use `seeding_optimizer.pymc_adapter.fit_with_pymc_marketing` and pass its output as `fitted` to `build_draws`.
 
+## Step 2b — Forecast the time-varying inputs (optional, recommended)
+If the user has these histories, forecast them instead of assuming flat values:
+- **Paying ARPU by month since activation** per channel (`--arpu-history`, CSV `channel,month,arpu`). The forecast replaces the flat ARPU with ±18% noise.
+- **Market ARPU** (`--market-history`, CSV `period,arpu`). The forecast median becomes `market_arpu`.
+
+`--forecaster auto` uses Chronos (`pip install chronos-forecasting`, default model `amazon/chronos-2`; `amazon/chronos-bolt-small` for CPU) when it is installed, otherwise a NumPy baseline. Each forecaster is backtested (WQL/MASE on held-out months, relative to naive) and used only for series where it wins. Retention stays sBG unless the backtest shows otherwise; report the retention backtest either way.
+
+To estimate a channel's response curve from data, run Chronos-2 with planned units as a known future covariate (`ChronosForecaster.forecast_with_covariates`) or use historical (units, value) pairs. Then call `saturation.fit_saturation` and put the fitted `half_saturation` into the config.
+
 ## Step 3 — Run
 ```bash
 pip install -e .
-python -m seeding_optimizer --config <config.json> --out out [--cohorts data.csv] [--set margin=0.45 hurdle=1.3]
+python -m seeding_optimizer --config <config.json> --out out [--cohorts data.csv] [--arpu-history arpu.csv] [--market-history market.csv] [--forecaster auto|chronos|baseline] [--set margin=0.45 hurdle=1.3]
 ```
-Outputs: `out/seeding_report.pdf`, `out/page1..5.png`, `out/summary.json`. The summary contains: break-even ARPU, payback ARPU, hurdle plan units/spend/ROI/P(loss)/split, ceiling units/E[net], CVaR plan units.
+Outputs: `out/seeding_report.pdf`, `out/page1..N.png` (6 pages with forecasting), `out/summary.json` (including backtests). The summary contains: break-even ARPU, payback ARPU, hurdle plan units/spend/ROI/P(loss)/split, ceiling units/E[net], CVaR plan units.
 
 View every page PNG and check for overlapping labels before delivering. If labels collide, adjust offsets in `seeding_optimizer/report.py`. Send the PDF to the user.
 

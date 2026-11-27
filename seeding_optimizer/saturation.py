@@ -48,3 +48,25 @@ def units_at_marginal(target: float, v0: float, lam: float, kind: str = "michael
     q = target / v0
     e = ((2 - q) - 2 * np.sqrt(1 - q)) / q
     return -np.log(e) / k
+
+
+def fit_saturation(units, value, kind: str = "logistic") -> tuple[float, float]:
+    """Least-squares fit of (v0, lam) to observed or forecast (units, total value) pairs.
+
+    Typical sources: weekly units vs incremental paying users x value from history,
+    or Chronos-2 forecasts of the same target under several planned-volume
+    scenarios (:meth:`ChronosForecaster.forecast_with_covariates`). Returns the
+    first-unit value ``v0`` and half-saturation volume ``lam`` for a :class:`Tier`.
+    """
+    from scipy.optimize import least_squares
+    x = np.asarray(units, float); y = np.asarray(value, float)
+    slope0 = max(np.polyfit(x, y, 1)[0], 1e-6) if len(x) > 1 else y.max() / max(x.max(), 1)
+    x0 = np.log([slope0 * 1.5, max(np.median(x), 1.0)])
+
+    def resid(th):
+        v0, lam = np.exp(th)
+        return (total_value(x, v0, lam, kind) - y) / max(np.abs(y).max(), 1e-9)
+
+    res = least_squares(resid, x0)
+    v0, lam = np.exp(res.x)
+    return float(v0), float(lam)

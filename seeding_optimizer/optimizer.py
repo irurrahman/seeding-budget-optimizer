@@ -32,10 +32,15 @@ class Draws:
     sbg: list[list[SBG]]      # [tier][draw]
 
 
-def build_draws(cfg: Config, fitted: dict[str, tuple[SBG, np.ndarray]] | None = None) -> Draws:
-    """Sample uncertain inputs per tier. ``fitted`` maps tier name -> (SBG, cov)
-    from :func:`retention.fit_sbg`; those tiers use the fitted posterior
-    instead of the anchor guesses."""
+def build_draws(cfg: Config, fitted: dict[str, tuple[SBG, np.ndarray]] | None = None,
+                arpu_paths: dict[str, np.ndarray] | None = None) -> Draws:
+    """Sample uncertain inputs per tier.
+
+    ``fitted`` maps tier name -> (SBG, cov) from :func:`retention.fit_sbg`; those
+    tiers use the fitted posterior instead of the anchor guesses.
+    ``arpu_paths`` maps tier name -> array (n_draws, horizon) of monthly ARPU
+    sample paths (see :mod:`seeding_optimizer.forecasting`); those tiers use
+    forecast paths instead of a flat ARPU with log-normal noise."""
     rng = np.random.default_rng(cfg.seed)
     n, k = cfg.n_draws, len(cfg.tiers)
     v0, lam, sbgs = np.zeros((n, k)), np.zeros((n, k)), []
@@ -43,7 +48,10 @@ def build_draws(cfg: Config, fitted: dict[str, tuple[SBG, np.ndarray]] | None = 
         kappa = 80.0
         act = rng.beta(t.activation * kappa + 1e-3, (1 - t.activation) * kappa + 1e-3, n) if t.activation < 1 \
             else np.clip(rng.normal(0.97, 0.02, n), 0.9, 1.0)
-        arpu = t.arpu * rng.lognormal(-0.5 * 0.18 ** 2, 0.18, n)
+        if arpu_paths and t.name in arpu_paths:
+            arpu = list(np.maximum(arpu_paths[t.name][:n], 0.0))
+        else:
+            arpu = t.arpu * rng.lognormal(-0.5 * 0.18 ** 2, 0.18, n)
         lam[:, j] = t.half_saturation * rng.lognormal(-0.5 * 0.25 ** 2, 0.25, n)
         if fitted and t.name in fitted:
             ret_draws = sample_sbg(*fitted[t.name], n, rng)

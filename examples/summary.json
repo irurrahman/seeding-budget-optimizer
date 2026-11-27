@@ -1,17 +1,98 @@
 {
   "break_even_arpu": 11850.891127655761,
   "payback_arpu": 19582.921227615454,
-  "hurdle_units": 55646.097440109224,
-  "hurdle_spend": 1663818313.459266,
-  "hurdle_roi": 0.9306364202546701,
+  "hurdle_units": 62994.51025609652,
+  "hurdle_spend": 1883535856.6572857,
+  "hurdle_roi": 0.943135759123586,
   "hurdle_p_loss": 0.0,
-  "ceiling_units": 173682.80768291335,
-  "ceiling_net": 2410367001.394469,
-  "cvar_units": 21587.648165511488,
+  "ceiling_units": 177724.10754108112,
+  "ceiling_net": 2620097036.888651,
+  "cvar_units": 22836.199915732992,
   "split": {
-    "A Assisted & referral": 27142.0,
+    "A Assisted & referral": 27257.0,
     "B Community / event": 0.0,
-    "C Mass street, gated": 28504.0,
+    "C Mass street, gated": 35737.0,
     "C Mass street, ungated": 0.0
-  }
+  },
+  "forecaster": "baseline",
+  "market_arpu_used": 43617.13762565873,
+  "backtests": [
+    {
+      "series": "A Assisted & referral",
+      "model": "baseline",
+      "wql": 0.012,
+      "wql_ref": 0.0134,
+      "rel_wql": 0.8929,
+      "mase": 0.7651,
+      "mase_ref": 0.8119,
+      "rel_mase": 0.9424,
+      "task": "ARPU (vs naive)"
+    },
+    {
+      "series": "B Community / event",
+      "model": "baseline",
+      "wql": 0.0119,
+      "wql_ref": 0.0347,
+      "rel_wql": 0.3434,
+      "mase": 1.2702,
+      "mase_ref": 2.8734,
+      "rel_mase": 0.4421,
+      "task": "ARPU (vs naive)"
+    },
+    {
+      "series": "C Mass street, gated",
+      "model": "baseline",
+      "wql": 0.0111,
+      "wql_ref": 0.0318,
+      "rel_wql": 0.3502,
+      "mase": 1.0057,
+      "mase_ref": 2.0978,
+      "rel_mase": 0.4794,
+      "task": "ARPU (vs naive)"
+    },
+    {
+      "series": "C Mass street, ungated",
+      "model": "baseline",
+      "wql": 0.0091,
+      "wql_ref": 0.0197,
+      "rel_wql": 0.4615,
+      "mase": 0.7896,
+      "mase_ref": 2.5172,
+      "rel_mase": 0.3137,
+      "task": "ARPU (vs naive)"
+    },
+    {
+      "series": "market",
+      "model": "baseline",
+      "wql": 0.0111,
+      "wql_ref": 0.0112,
+      "rel_wql": 0.9918,
+      "mase": 2.3236,
+      "mase_ref": 2.7468,
+      "rel_mase": 0.8459,
+      "task": "Market ARPU (vs naive)"
+    },
+    {
+      "series": "A Assisted & referral",
+      "model": "baseline",
+      "wql_sbg": 0.007,
+      "wql_forecaster": 0.0636,
+      "rel_wql": 9.1022,
+      "mase_sbg": 0.0298,
+      "mase_forecaster": 0.3912,
+      "winner": "sBG",
+      "task": "Retention (vs sBG)"
+    },
+    {
+      "series": "B Community / event",
+      "model": "baseline",
+      "wql_sbg": 0.0111,
+      "wql_forecaster": 0.0941,
+      "rel_wql": 8.4436,
+      "mase_sbg": 0.0559,
+      "mase_forecaster": 0.4354,
+      "winner": "sBG",
+      "task": "Retention (vs sBG)"
+    }
+  ]
 }
